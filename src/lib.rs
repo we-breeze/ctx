@@ -4,6 +4,11 @@ use std::{any::Any, fmt, sync::Arc};
 
 pub use uuid::Uuid as ContextId;
 
+#[cfg(feature = "tokio")]
+tokio::task_local! {
+    static ACTIVE: Context;
+}
+
 /// Carries request identity, task identity, and in-process typed values.
 ///
 /// Clone a context to keep the same logical task. Use [Self::child_task] when
@@ -21,6 +26,24 @@ struct Value {
 }
 
 impl Context {
+    /// Borrow the active context at an I/O boundary, when one was scoped.
+    #[cfg(feature = "tokio")]
+    pub fn with_current<T>(f: impl FnOnce(&Self) -> T) -> Option<T> {
+        ACTIVE.try_with(f).ok()
+    }
+
+    /// Capture an active context for an explicit argument, or use an empty one.
+    #[cfg(feature = "tokio")]
+    pub fn current() -> Self {
+        Self::with_current(Clone::clone).unwrap_or_default()
+    }
+
+    /// Make this context available only while the supplied future is polled.
+    #[cfg(feature = "tokio")]
+    pub async fn scope<T>(&self, future: impl std::future::Future<Output = T>) -> T {
+        ACTIVE.scope(self.clone(), future).await
+    }
+
     /// Start a request and assign its root task a fresh identity.
     pub fn request() -> Self {
         Self::for_request(ContextId::new_v4())
@@ -96,6 +119,31 @@ impl fmt::Debug for Context {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "tokio")]
+    #[test]
+    fn current_is_restored_after_each_scope() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let parent = Context::request();
+            let child = parent.child_task();
+            assert!(Context::current().task_id().is_none());
+            parent
+                .scope(async {
+                    assert_eq!(Context::current().task_id(), parent.task_id());
+                    child
+                        .scope(async {
+                            assert_eq!(Context::current().task_id(), child.task_id());
+                        })
+                        .await;
+                    assert_eq!(Context::current().task_id(), parent.task_id());
+                })
+                .await;
+            assert!(Context::current().task_id().is_none());
+        });
+    }
 
     #[test]
     fn scopes_distinguish_empty_request_and_process_contexts() {

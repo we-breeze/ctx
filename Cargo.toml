@@ -1,13 +1,17 @@
 [package]
 name = "brz-ctx"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Explicit request and task context for Breeze applications"
 repository = "https://github.com/we-breeze/ctx"
 license = "MIT OR Apache-2.0"
 readme = "README.md"
 
+[features]
+tokio = ["dep:tokio"]
+
 [dependencies]
+tokio = { version = "1", features = ["rt"], optional = true }
 uuid = { version = "1", features = ["v4"] }
 
 [lints.rust]
