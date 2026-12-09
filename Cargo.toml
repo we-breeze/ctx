@@ -1,0 +1,14 @@
+[package]
+name = "brz-ctx"
+version = "0.1.0"
+edition = "2024"
+description = "Explicit request and task context for Breeze applications"
+repository = "https://github.com/we-breeze/ctx"
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+
+[dependencies]
+uuid = { version = "1", features = ["v4"] }
+
+[lints.rust]
+unsafe_code = "deny"
