@@ -33,9 +33,12 @@ impl Context {
     }
 
     /// Capture an active context for an explicit argument, or use an empty one.
-    #[cfg(feature = "tokio")]
+    #[inline]
     pub fn current() -> Self {
-        Self::with_current(Clone::clone).unwrap_or_default()
+        #[cfg(feature = "tokio")]
+        return Self::with_current(Clone::clone).unwrap_or_default();
+        #[cfg(not(feature = "tokio"))]
+        Self::default()
     }
 
     /// Make this context available only while the supplied future is polled.
