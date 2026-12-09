@@ -20,6 +20,20 @@ pub struct Context {
     values: Option<Arc<Value>>,
 }
 
+/// Construct a dependency for one request from a shared service and its context.
+///
+/// Implement this on a request handle to borrow a service and its context.
+/// Cloneable dependencies can be injected by value through the blanket implementation.
+pub trait ContextBinding<'a, Dependency: ?Sized>: Sized {
+    fn bind(dependency: &'a Dependency, context: &'a Context) -> Self;
+}
+
+impl<T: Clone> ContextBinding<'_, T> for T {
+    fn bind(dependency: &T, _context: &Context) -> Self {
+        dependency.clone()
+    }
+}
+
 struct Value {
     value: Box<dyn Any + Send + Sync>,
     previous: Option<Arc<Value>>,
